@@ -105,6 +105,26 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  transition: transform 0.6s ease;
+}
+
+/* Flipped Tree */
+.tree-container.flipped {
+  transform: scaleY(-1);
+}
+
+.tree-container.flipped .node-content {
+  transform: scaleY(-1);
+}
+
+.tree-container.flipped .add-btn,
+.tree-container.flipped .remove-btn {
+  transform: scaleY(-1);
+}
+
+.tree-container.flipped .add-btn:hover,
+.tree-container.flipped .remove-btn:hover {
+  transform: scaleY(-1) scale(1.15) rotate(90deg);
 }
 
 /* Node Styles */
@@ -321,4 +341,71 @@ body.dark-theme .remove-btn:hover {
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.5);
+}
+
+/* Point Mode - Minimalist View */
+.tree-container.point-mode .node-content {
+  padding: 0;
+  min-width: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  gap: 0;
+  transition: all 0.4s ease;
+}
+
+.tree-container.point-mode .root-node .node-content {
+  width: 20px;
+  height: 20px;
+}
+
+.tree-container.point-mode .node-label {
+  display: none;
+}
+
+.tree-container.point-mode .add-btn,
+.tree-container.point-mode .remove-btn {
+  display: none;
+}
+
+.tree-container.point-mode .node-content:hover {
+  transform: scale(1.5);
+  box-shadow: 0 4px 20px var(--node-shadow);
+}
+
+.tree-container.point-mode .node {
+  margin: 20px 10px;
+}
+
+.tree-container.point-mode .children {
+  margin-top: 20px;
+  gap: 5px;
+}
+
+/* Show buttons on hover in point mode */
+.tree-container.point-mode .node:hover .add-btn,
+.tree-container.point-mode .node:hover .remove-btn {
+  display: flex;
+  position: absolute;
+  z-index: 10;
+}
+
+.tree-container.point-mode .node:hover .add-btn {
+  top: -15px;
+  right: -35px;
+}
+
+.tree-container.point-mode .node:hover .remove-btn {
+  top: -15px;
+  left: -35px;
+}
+
+.tree-container.point-mode.flipped .node:hover .add-btn {
+  bottom: -15px;
+  top: auto;
+}
+
+.tree-container.point-mode.flipped .node:hover .remove-btn {
+  bottom: -15px;
+  top: auto;
 }

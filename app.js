@@ -1,5 +1,7 @@
 let nodeCounter = 1;
 let currentTheme = 0; // 0: purple (default), 1: dark black
+let isFlipped = false; // Track tree orientation
+let isPointMode = false; // Track point/minimalist mode
 
 // Add a child node to the tree
 function addChild(button) {
@@ -96,6 +98,40 @@ function toggleTheme() {
 
   // Redraw lines with new colors
   setTimeout(drawAllLines, 50);
+}
+
+// Flip tree orientation (top-down <-> bottom-up)
+function flipTree() {
+  const treeContainer = document.getElementById("treeContainer");
+  isFlipped = !isFlipped;
+
+  if (isFlipped) {
+    treeContainer.classList.add("flipped");
+    showNotification("Tree flipped upside down! 🔃");
+  } else {
+    treeContainer.classList.remove("flipped");
+    showNotification("Tree flipped to normal! 🔃");
+  }
+
+  // Redraw lines after flip animation
+  setTimeout(drawAllLines, 650);
+}
+
+// Toggle point mode (minimalist dots view)
+function togglePointMode() {
+  const treeContainer = document.getElementById("treeContainer");
+  isPointMode = !isPointMode;
+
+  if (isPointMode) {
+    treeContainer.classList.add("point-mode");
+    showNotification("Point mode activated! Nodes as dots ⚫");
+  } else {
+    treeContainer.classList.remove("point-mode");
+    showNotification("Normal mode activated! Full nodes 🔵");
+  }
+
+  // Redraw lines after transition
+  setTimeout(drawAllLines, 450);
 }
 
 // Calculate tree value using the algorithm
