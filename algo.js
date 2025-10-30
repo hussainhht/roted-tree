@@ -2,8 +2,7 @@
  * Compute value of a rooted tree with rules:
  * - Any leaf (node with no children) has value 2
  * - If a node has exactly one child, its value = (child value) + 1
- * - If a node has more than one child, its value = product of its children's values
- * - Finally, add 1 to the root's computed value
+ * - If a node has more than one child, its value = (product of children values) + 1
  *
  * Input:
  * - tree: object mapping nodeId -> array of child nodeIds
@@ -34,11 +33,12 @@ function computeTreeValue(tree, root) {
       const childVal = evalNode(children[0]);
       value = childVal + 1;
     } else {
-      // multiple children -> multiply their values
+      // multiple children -> multiply their values and add 1
       value = 1;
       for (const c of children) {
         value *= evalNode(c);
       }
+      value = value + 1;
     }
 
     memo.set(node, value);
@@ -56,24 +56,24 @@ if (require && require.main === module) {
     {
       tree: { A: ["B", "C"], B: ["D"] },
       root: "A",
-      // D -> leaf -> 2; B -> 2 + 1 = 3; C -> leaf -> 2; A -> 3 * 2 = 6; Final -> 6 + 1 = 7
+      // D -> leaf -> 2; B -> 2 + 1 = 3; C -> leaf -> 2; A -> (3 * 2) + 1 = 7
       expected: 7,
       desc: "A(B(D), C) -> 7",
     },
-    // Example 2: single node (not present in keys) => leaf -> 2, then +1 = 3
+    // Example 2: single node (not present in keys) => leaf -> 2
     {
       tree: {},
       root: "root",
-      expected: 3,
-      desc: "single node root (leaf) -> 3",
+      expected: 2,
+      desc: "single node root (leaf) -> 2",
     },
     // Example 3: chain of length 3: x -> y -> z (z leaf)
     {
       tree: { x: ["y"], y: ["z"] },
       root: "x",
-      // z=2, y = 2+1 =3, x = 3+1 = 4, Final -> 4 + 1 = 5
-      expected: 5,
-      desc: "chain x(y(z)) -> 5",
+      // z=2, y = 2+1 =3, x = 3+1 = 4
+      expected: 4,
+      desc: "chain x(y(z)) -> 4",
     },
   ];
 

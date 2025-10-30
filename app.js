@@ -148,6 +148,7 @@ function computeTreeValue(tree, root) {
       for (const c of children) {
         value *= evalNode(c);
       }
+      value = value + 1;
     }
 
     memo.set(node, value);
@@ -155,7 +156,7 @@ function computeTreeValue(tree, root) {
     return value;
   }
 
-  return evalNode(root) + 1;
+  return evalNode(root);
 }
 
 // Show mathematical solution popup
@@ -167,8 +168,8 @@ function showMathematicalSolution(result, treeStructure) {
   const popup = document.createElement("div");
   popup.className = "math-popup";
 
-  // Get computation steps and intermediate result
-  const { steps, rootValue } = getComputationSteps(treeStructure, 0);
+  // Get computation steps
+  const steps = getComputationSteps(treeStructure, 0);
 
   popup.innerHTML = `
     <div class="math-popup-content">
@@ -185,10 +186,6 @@ function showMathematicalSolution(result, treeStructure) {
           <h3>Computation Steps:</h3>
           <div class="steps-container">
             ${steps}
-            <div class="step final-step" style="animation-delay: ${
-              steps.split("</div>").length * 0.1
-            }s">
-              <strong>Root:</strong> <span class="final">${rootValue} + 1</span> = <strong>${result}</strong>
             </div>
           </div>
         </div>
@@ -197,7 +194,7 @@ function showMathematicalSolution(result, treeStructure) {
           <ul>
             <li>🍃 <strong>Leaf nodes</strong> (no children) = 2</li>
             <li>➕ <strong>One child</strong> = child value + 1</li>
-            <li>✖️ <strong>Multiple children</strong> = product of children values</li>
+            <li>✖️ <strong>Multiple children</strong> = (product of children values) + 1</li>
             <li>🎯 <strong>Final step</strong> = root value + 1</li>
           </ul>
         </div>
@@ -238,7 +235,9 @@ function getComputationSteps(tree, root) {
       const childValues = children.map((c) => evalNode(c, depth + 1));
       const product = childValues.join(" × ");
       value = childValues.reduce((a, b) => a * b, 1);
-      stepText = `${indent}Node ${node}: <span class="multiple">${product}</span> = <strong>${value}</strong>`;
+      const productValue = value;
+      value = value + 1;
+      stepText = `${indent}Node ${node}: <span class="multiple">${product} + 1</span> = <strong>${value}</strong>`;
     }
 
     steps.push(
@@ -251,7 +250,7 @@ function getComputationSteps(tree, root) {
   }
 
   const rootValue = evalNode(root);
-  return { steps: steps.reverse().join(""), rootValue };
+  return steps.reverse().join("");
 }
 
 // Close math popup
