@@ -26,6 +26,97 @@ body.dark-theme {
   --header-bg: rgba(0, 0, 0, 0.5);
 }
 
+/* Plain/Default Theme - No CSS Style */
+body.plain-theme {
+  --bg-gradient-1: #ffffff;
+  --bg-gradient-2: #ffffff;
+  --node-bg: #ffffff;
+  --node-shadow: rgba(0, 0, 0, 0.1);
+  --line-color: #000000;
+  --text-color: #000000;
+  --card-bg: #f0f0f0;
+  --header-bg: #ffffff;
+}
+
+body.plain-theme {
+  background: white;
+}
+
+body.plain-theme .header {
+  background: white;
+  border-bottom: 2px solid #000000;
+  backdrop-filter: none;
+}
+
+body.plain-theme .header h1 {
+  color: #000000;
+}
+
+body.plain-theme .control-btn {
+  background: white;
+  color: #000000;
+  border: 2px solid #000000;
+  backdrop-filter: none;
+}
+
+body.plain-theme .control-btn:hover {
+  background: #f0f0f0;
+}
+
+body.plain-theme .node-content {
+  background: white;
+  color: #000000;
+  border: 2px solid #000000;
+  box-shadow: none;
+}
+
+body.plain-theme .root-node .node-content {
+  background: white;
+  border: 3px solid #000000;
+  box-shadow: none;
+}
+
+body.plain-theme .add-btn,
+body.plain-theme .remove-btn {
+  background: white;
+  color: #000000;
+  border: 1px solid #000000;
+}
+
+body.plain-theme .add-btn:hover {
+  background: #f0f0f0;
+}
+
+body.plain-theme .remove-btn:hover {
+  background: #f0f0f0;
+}
+
+body.plain-theme .instructions {
+  background: white;
+  border-top: 2px solid #000000;
+  backdrop-filter: none;
+}
+
+body.plain-theme .instructions p {
+  color: #000000;
+}
+
+body.plain-theme .instructions strong {
+  background: #f0f0f0;
+  color: #000000;
+}
+
+body.plain-theme .lines-canvas path {
+  stroke: #000000 !important;
+  stroke-width: 2 !important;
+}
+
+body.plain-theme .line {
+  background: #000000 !important;
+}
+
+
+
 body {
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   background: linear-gradient(135deg, var(--bg-gradient-1) 0%, var(--bg-gradient-2) 100%);

@@ -1,5 +1,5 @@
 let nodeCounter = 1;
-let currentTheme = 0; // 0: purple (default), 1: dark black
+let currentTheme = 0; // 0: purple (default), 1: dark black, 2: plain (no CSS style)
 let isFlipped = false; // Track tree orientation
 let isPointMode = false; // Track point/minimalist mode
 
@@ -73,16 +73,16 @@ function resetTree() {
   }
 }
 
-// Toggle between themes (purple -> dark black -> purple)
+// Toggle between themes (purple -> dark black -> plain -> purple)
 function toggleTheme() {
   const body = document.body;
   const btn = event.target;
 
   // Remove all theme classes
-  body.classList.remove("light-theme", "dark-theme");
+  body.classList.remove("light-theme", "dark-theme", "plain-theme");
 
   // Cycle through themes
-  currentTheme = (currentTheme + 1) % 2;
+  currentTheme = (currentTheme + 1) % 3;
 
   switch (currentTheme) {
     case 0: // Purple (default)
@@ -93,6 +93,11 @@ function toggleTheme() {
       body.classList.add("dark-theme");
       btn.textContent = "🖤 Theme";
       showNotification("Dark black theme activated! 🖤");
+      break;
+    case 2: // Plain/Default (no CSS style)
+      body.classList.add("plain-theme");
+      btn.textContent = "⚪ Theme";
+      showNotification("Plain theme activated! Like HTML without CSS 📄");
       break;
   }
 
