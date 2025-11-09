@@ -503,6 +503,16 @@ style.textContent = `
     color: #333;
   }
   
+  body.plain-theme .math-popup-content {
+    background: white;
+    color: #000000;
+    border: 3px solid #000000;
+  }
+  
+  body.plain-theme .math-popup {
+    background: rgba(0, 0, 0, 0.5);
+  }
+  
   .math-header {
     padding: 25px 30px;
     border-bottom: 2px solid rgba(255, 255, 255, 0.2);
@@ -519,6 +529,14 @@ style.textContent = `
   
   body.light-theme .math-header h2 {
     color: #333;
+  }
+  
+  body.plain-theme .math-header {
+    border-bottom: 2px solid #000000;
+  }
+  
+  body.plain-theme .math-header h2 {
+    color: #000000;
   }
   
   .close-popup {
@@ -542,6 +560,16 @@ style.textContent = `
     transform: rotate(90deg);
   }
   
+  body.plain-theme .close-popup {
+    background: white;
+    color: #000000;
+    border: 2px solid #000000;
+  }
+  
+  body.plain-theme .close-popup:hover {
+    background: #f0f0f0;
+  }
+  
   .math-body {
     padding: 30px;
     overflow-y: auto;
@@ -551,6 +579,10 @@ style.textContent = `
   
   body.light-theme .math-body {
     color: #333;
+  }
+  
+  body.plain-theme .math-body {
+    color: #000000;
   }
   
   .result-display {
@@ -570,6 +602,11 @@ style.textContent = `
   body.light-theme .result-display {
     background: rgba(0, 0, 0, 0.05);
     border-color: #ddd;
+  }
+  
+  body.plain-theme .result-display {
+    background: white;
+    border: 2px solid #000000;
   }
   
   .result-label {
@@ -599,6 +636,10 @@ style.textContent = `
     color: #333;
   }
   
+  body.plain-theme .computation-steps h3 {
+    color: #000000;
+  }
+  
   .steps-container {
     background: rgba(0, 0, 0, 0.2);
     border-radius: 10px;
@@ -608,6 +649,11 @@ style.textContent = `
   
   body.light-theme .steps-container {
     background: rgba(0, 0, 0, 0.05);
+  }
+  
+  body.plain-theme .steps-container {
+    background: #f9f9f9;
+    border: 1px solid #000000;
   }
   
   .step {
@@ -661,6 +707,11 @@ style.textContent = `
   
   body.light-theme .rules-info {
     background: rgba(0, 0, 0, 0.05);
+  }
+  
+  body.plain-theme .rules-info {
+    background: #f9f9f9;
+    border: 1px solid #000000;
   }
   
   .rules-info h4 {
