@@ -1,1597 +1,749 @@
-// ============================================================================
-// DATA MODULE: Graph Model (Forest Support)
-// ============================================================================
-const GraphModel = {
-  nodes: new Map(), // nodeId -> { id, label, parents: Set, children: Set, value: null }
-  nodeCounter: 1,
+let nodeCounter = 1;
+let currentTheme = 0; // 0: purple (default), 1: dark black, 2: plain (no CSS style)
+let isFlipped = false; // Track tree orientation
+let isPointMode = false; // Track point/minimalist mode
 
-  init() {
-    this.nodes.clear();
-    // Create initial root node
-    this.nodes.set(0, {
-      id: 0,
-      label: "Root",
-      parents: new Set(),
-      children: new Set(),
-      value: null,
-    });
-    this.nodeCounter = 1;
-  },
+// Add a child node to the tree
+function addChild(button) {
+  const node = button.closest(".node");
+  const childrenContainer = node.querySelector(".children");
 
-  // Get all root nodes (nodes with no parents)
-  getRoots() {
-    const roots = [];
-    for (const node of this.nodes.values()) {
-      if (node.parents.size === 0) {
-        roots.push(node.id);
-      }
+  // Limit the number of children per node
+  if (childrenContainer.children.length >= 10) {
+    showNotification("Maximum 10 children per node! 🌿");
+    return;
+  }
+
+  // Create new node
+  const newNode = document.createElement("div");
+  newNode.classList.add("node");
+  newNode.setAttribute("data-node-id", nodeCounter++);
+
+  newNode.innerHTML = `
+    <div class="line"></div>
+    <div class="node-content">
+      <span class="node-label">Node ${newNode.getAttribute(
+        "data-node-id"
+      )}</span>
+      <button class="add-btn" onclick="addChild(this)" title="Add child node">+</button>
+      <button class="remove-btn" onclick="removeNode(this)" title="Remove node">×</button>
+    </div>
+    <div class="children"></div>
+  `;
+
+  childrenContainer.appendChild(newNode);
+
+  // Trigger animation
+  setTimeout(() => {
+    newNode.style.opacity = "1";
+  }, 10);
+
+  // Update SVG lines
+  setTimeout(drawAllLines, 100);
+}
+
+// Remove a node from the tree
+function removeNode(button) {
+  const node = button.closest(".node");
+
+  // Don't allow removing the root node
+  if (node.id === "root") {
+    showNotification("Cannot remove the root node! 🌳");
+    return;
+  }
+
+  // Animate removal
+  node.style.animation = "nodeDisappear 0.3s ease-out";
+
+  setTimeout(() => {
+    node.remove();
+    drawAllLines();
+  }, 300);
+}
+
+// Reset the entire tree
+function resetTree() {
+  if (confirm("Are you sure you want to reset the tree? 🔄")) {
+    const root = document.getElementById("root");
+    const childrenContainer = root.querySelector(".children");
+    childrenContainer.innerHTML = "";
+    nodeCounter = 1;
+    drawAllLines();
+    showNotification("Tree reset! Start building again 🌱");
+  }
+}
+
+// Toggle between themes (purple -> dark black -> plain -> purple)
+function toggleTheme() {
+  const body = document.body;
+  const btn = event.target;
+
+  // Remove all theme classes
+  body.classList.remove("light-theme", "dark-theme", "plain-theme");
+
+  // Cycle through themes
+  currentTheme = (currentTheme + 1) % 3;
+
+  switch (currentTheme) {
+    case 0: // Purple (default)
+      btn.textContent = "🌙 Theme";
+      showNotification("Purple gradient theme activated! 💜");
+      break;
+    case 1: // Dark Black
+      body.classList.add("dark-theme");
+      btn.textContent = "🖤 Theme";
+      showNotification("Dark black theme activated! 🖤");
+      break;
+    case 2: // Plain/Default (no CSS style)
+      body.classList.add("plain-theme");
+      btn.textContent = "⚪ Theme";
+      showNotification("Plain theme activated! Like HTML without CSS 📄");
+      break;
+  }
+
+  // Redraw lines with new colors
+  setTimeout(drawAllLines, 50);
+}
+
+// Flip tree orientation (top-down <-> bottom-up)
+function flipTree() {
+  const treeContainer = document.getElementById("treeContainer");
+  isFlipped = !isFlipped;
+
+  if (isFlipped) {
+    treeContainer.classList.add("flipped");
+    showNotification("Tree flipped upside down! 🔃");
+  } else {
+    treeContainer.classList.remove("flipped");
+    showNotification("Tree flipped to normal! 🔃");
+  }
+
+  // Redraw lines after flip animation
+  setTimeout(drawAllLines, 650);
+}
+
+// Toggle point mode (minimalist dots view)
+function togglePointMode() {
+  const treeContainer = document.getElementById("treeContainer");
+  isPointMode = !isPointMode;
+
+  if (isPointMode) {
+    treeContainer.classList.add("point-mode");
+    showNotification("Point mode activated! Nodes as dots ⚫");
+  } else {
+    treeContainer.classList.remove("point-mode");
+    showNotification("Normal mode activated! Full nodes 🔵");
+  }
+
+  // Redraw lines after transition
+  setTimeout(drawAllLines, 450);
+}
+
+// Calculate tree value using the algorithm
+function calculateTreeValue() {
+  const treeStructure = buildTreeStructure();
+  const result = computeTreeValue(treeStructure, 0);
+  showMathematicalSolution(result, treeStructure);
+}
+
+// Build tree structure from DOM
+function buildTreeStructure() {
+  const tree = {};
+  const nodes = document.querySelectorAll(".node");
+
+  nodes.forEach((node) => {
+    const nodeId = parseInt(node.getAttribute("data-node-id"));
+    const childrenContainer = node.querySelector(".children");
+    const children = Array.from(childrenContainer.children);
+
+    if (children.length > 0) {
+      tree[nodeId] = children.map((child) =>
+        parseInt(child.getAttribute("data-node-id"))
+      );
     }
-    return roots;
-  },
+  });
 
-  // Create a new independent root node
-  createRoot(label = null) {
-    const nodeId = this.nodeCounter++;
-    const nodeLabel = label || `Root ${nodeId}`;
+  return tree;
+}
 
-    this.nodes.set(nodeId, {
-      id: nodeId,
-      label: nodeLabel,
-      parents: new Set(),
-      children: new Set(),
-      value: null,
-    });
+// Compute tree value (from algo.js)
+function computeTreeValue(tree, root) {
+  const memo = new Map();
+  const visiting = new Set();
 
-    return nodeId;
-  },
+  function evalNode(node) {
+    if (memo.has(node)) return memo.get(node);
+    if (visiting.has(node)) throw new Error(`Cycle detected at node ${node}`);
+    visiting.add(node);
 
-  addNode(parentId, label = null) {
-    const nodeId = this.nodeCounter++;
-    const nodeLabel = label || `Node ${nodeId}`;
+    const children = Array.isArray(tree[node]) ? tree[node] : [];
 
-    this.nodes.set(nodeId, {
-      id: nodeId,
-      label: nodeLabel,
-      parents: new Set([parentId]),
-      children: new Set(),
-      value: null,
-    });
-
-    // Add to parent's children
-    const parent = this.nodes.get(parentId);
-    if (parent) {
-      parent.children.add(nodeId);
-    }
-
-    return nodeId;
-  },
-
-  clearValues() {
-    for (const node of this.nodes.values()) {
-      node.value = null;
-    }
-  },
-
-  removeNode(nodeId) {
-    // Allow removing any node now (including roots)
-    const node = this.nodes.get(nodeId);
-    if (!node) {
-      return { success: false, error: "Node not found" };
-    }
-
-    // Remove from all parents' children lists
-    for (const parentId of node.parents) {
-      const parent = this.nodes.get(parentId);
-      if (parent) {
-        parent.children.delete(nodeId);
-      }
-    }
-
-    // Handle children: they become orphaned (roots) or get removed
-    for (const childId of node.children) {
-      const child = this.nodes.get(childId);
-      if (child) {
-        child.parents.delete(nodeId);
-        // If child has no more parents, it becomes a root (keep it)
-        // Only remove if explicitly requested or if cascade is desired
-      }
-    }
-
-    this.nodes.delete(nodeId);
-    return { success: true };
-  },
-
-  addEdge(fromId, toId) {
-    const fromNode = this.nodes.get(fromId);
-    const toNode = this.nodes.get(toId);
-
-    if (!fromNode || !toNode) {
-      return { success: false, error: "Node not found" };
-    }
-
-    if (fromId === toId) {
-      return { success: false, error: "Cannot link node to itself" };
-    }
-
-    // Check if edge already exists
-    if (fromNode.children.has(toId)) {
-      return { success: false, error: "Edge already exists" };
-    }
-
-    // Check for cycles using DFS
-    if (this.wouldCreateCycle(fromId, toId)) {
-      return {
-        success: false,
-        error: "Cannot create edge: would form a cycle",
-      };
-    }
-
-    // Add edge
-    fromNode.children.add(toId);
-    toNode.parents.add(fromId);
-
-    return { success: true };
-  },
-
-  wouldCreateCycle(fromId, toId) {
-    // Check if adding edge from->to would create a cycle
-    // This happens if there's already a path from 'to' to 'from'
-    const visited = new Set();
-    const queue = [toId];
-
-    while (queue.length > 0) {
-      const current = queue.shift();
-      if (current === fromId) {
-        return true; // Found path from 'to' to 'from'
-      }
-
-      if (visited.has(current)) continue;
-      visited.add(current);
-
-      const node = this.nodes.get(current);
-      if (node) {
-        for (const childId of node.children) {
-          queue.push(childId);
-        }
-      }
-    }
-
-    return false;
-  },
-
-  // Helper: γ(S′) - base value for root considered in isolation
-  gammaBaseForRoot() {
-    return 1; // Configurable: could be 1, 2, or other logic
-  },
-
-  // Compute γ_node(v) using original rules: leaf=2, single=(child+1), multi=(prod+1)
-  computeNodeValue(nodeId, memo = new Map()) {
-    if (memo.has(nodeId)) {
-      return memo.get(nodeId);
-    }
-
-    const node = this.nodes.get(nodeId);
-    if (!node) return 2; // Shouldn't happen
-
-    const children = Array.from(node.children);
     let value;
-
     if (children.length === 0) {
-      // Leaf node
       value = 2;
     } else if (children.length === 1) {
-      // Single child: child_value + 1
-      const childValue = this.computeNodeValue(children[0], memo);
-      value = childValue + 1;
+      const childVal = evalNode(children[0]);
+      value = childVal + 1;
     } else {
-      // Multiple children: product(children) + 1
-      let product = 1;
-      for (const childId of children) {
-        product *= this.computeNodeValue(childId, memo);
+      value = 1;
+      for (const c of children) {
+        value *= evalNode(c);
       }
-      value = product + 1;
+      value = value + 1;
     }
 
-    memo.set(nodeId, value);
+    memo.set(node, value);
+    visiting.delete(node);
     return value;
-  },
+  }
 
-  // NEW: Compute γ(S) for a single tree rooted at rootId
-  computeTreeDecomposition(rootId) {
-    const root = this.nodes.get(rootId);
-    if (!root) {
-      return { total: 0, gammaPrime: 0, subtrees: [] };
-    }
+  return evalNode(root);
+}
 
-    // γ(S′) - base term
-    const gammaPrime = this.gammaBaseForRoot();
+// Show mathematical solution popup
+function showMathematicalSolution(result, treeStructure) {
+  // Remove existing popup
+  const existing = document.querySelector(".math-popup");
+  if (existing) existing.remove();
 
-    // Compute γ(I_S(c)) for each direct child
-    const subtrees = [];
-    const memo = new Map();
+  const popup = document.createElement("div");
+  popup.className = "math-popup";
 
-    for (const childId of root.children) {
-      const subtreeValue = this.computeNodeValue(childId, memo);
-      const childNode = this.nodes.get(childId);
-      subtrees.push({
-        rootId: childId,
-        label: childNode ? childNode.label : `Node ${childId}`,
-        value: subtreeValue,
-        memo: new Map(memo), // Copy memo state
-      });
-    }
+  // Get computation steps
+  const steps = getComputationSteps(treeStructure, 0);
 
-    // Total: γ(S) = γ(S′) + Σ γ(I_S(child))
-    const sumSubtrees = subtrees.reduce((sum, st) => sum + st.value, 0);
-    const total = gammaPrime + sumSubtrees;
-
-    return {
-      total,
-      gammaPrime,
-      subtrees,
-      nodeValues: memo, // All computed node values
-    };
-  },
-
-  // NEW: Evaluate entire forest (all trees)
-  evaluateForest() {
-    const roots = this.getRoots();
-
-    if (roots.length === 0) {
-      return {
-        forestTotal: 0,
-        trees: [],
-        isEmpty: true,
-      };
-    }
-
-    const trees = [];
-    let forestTotal = 0;
-
-    for (const rootId of roots) {
-      const treeData = this.computeTreeDecomposition(rootId);
-      const rootNode = this.nodes.get(rootId);
-
-      trees.push({
-        rootId,
-        rootLabel: rootNode ? rootNode.label : `Node ${rootId}`,
-        ...treeData,
-      });
-
-      forestTotal += treeData.total;
-    }
-
-    return {
-      forestTotal,
-      trees,
-      isEmpty: false,
-    };
-  },
-
-  // DEPRECATED: Use evaluateForest() instead
-  computeGammaDecomposition() {
-    // Fallback for single root scenario
-    const roots = this.getRoots();
-    if (roots.length === 0) {
-      return { total: 0, gammaPrime: 0, subtrees: [] };
-    }
-    return this.computeTreeDecomposition(roots[0]);
-  },
-
-  // Get all nodes reachable from a given node (for subtree highlighting)
-  getSubtreeNodes(startNodeId) {
-    const reachable = new Set();
-    const queue = [startNodeId];
-
-    while (queue.length > 0) {
-      const current = queue.shift();
-      if (reachable.has(current)) continue;
-      reachable.add(current);
-
-      const node = this.nodes.get(current);
-      if (node) {
-        for (const childId of node.children) {
-          queue.push(childId);
-        }
-      }
-    }
-
-    return reachable;
-  },
-
-  // Get evaluation order (bottom-up) for a subtree
-  getEvaluationOrder(startNodeId) {
-    const order = [];
-    const visited = new Set();
-
-    const dfs = (nodeId) => {
-      if (visited.has(nodeId)) return;
-      visited.add(nodeId);
-
-      const node = this.nodes.get(nodeId);
-      if (node) {
-        // Visit children first (post-order)
-        for (const childId of node.children) {
-          dfs(childId);
-        }
-      }
-      order.push(nodeId);
-    };
-
-    dfs(startNodeId);
-    return order;
-  },
-};
-
-// ============================================================================
-// ANIMATION ENGINE MODULE
-// ============================================================================
-const AnimationEngine = {
-  isAnimating: false,
-  animationSpeed: 1.0, // Multiplier for delays
-  currentStep: 0,
-  totalSteps: 0,
-  isPaused: false,
-  isFastForward: false,
-  onStepCallback: null,
-  onCompleteCallback: null,
-
-  reset() {
-    this.isAnimating = false;
-    this.currentStep = 0;
-    this.totalSteps = 0;
-    this.isPaused = false;
-    this.isFastForward = false;
-  },
-
-  async delay(ms) {
-    if (this.isFastForward) return Promise.resolve();
-    return new Promise((resolve) => {
-      setTimeout(resolve, ms / this.animationSpeed);
-    });
-  },
-
-  async runSequence(steps) {
-    this.isAnimating = true;
-    this.totalSteps = steps.length;
-
-    for (let i = 0; i < steps.length && !this.isFastForward; i++) {
-      this.currentStep = i + 1;
-
-      if (this.onStepCallback) {
-        this.onStepCallback(i, steps[i]);
-      }
-
-      await steps[i]();
-
-      while (this.isPaused && !this.isFastForward) {
-        await this.delay(100);
-      }
-    }
-
-    // Fast forward: execute remaining steps instantly
-    if (this.isFastForward) {
-      for (let i = this.currentStep; i < steps.length; i++) {
-        await steps[i]();
-      }
-    }
-
-    this.isAnimating = false;
-    if (this.onCompleteCallback) {
-      this.onCompleteCallback();
-    }
-  },
-
-  pause() {
-    this.isPaused = true;
-  },
-
-  resume() {
-    this.isPaused = false;
-  },
-
-  fastForward() {
-    this.isFastForward = true;
-    this.isPaused = false;
-  },
-};
-
-// ============================================================================
-// RENDERING MODULE
-// ============================================================================
-const Renderer = {
-  container: null,
-  svg: null,
-
-  init() {
-    this.container = document.getElementById("treeContainer");
-    this.svg = document.getElementById("linesCanvas");
-  },
-
-  renderGraph() {
-    // Clear the entire container
-    this.container.innerHTML = "";
-
-    // Get all root nodes
-    const roots = GraphModel.getRoots();
-
-    if (roots.length === 0) {
-      this.container.innerHTML =
-        '<div class="empty-forest">Empty Forest - Click + to create a root</div>';
-      this.svg.innerHTML = "";
-      return;
-    }
-
-    // Render each root tree
-    const rendered = new Set();
-    roots.forEach((rootId, index) => {
-      const rootElement = this.createRootElement(rootId);
-      if (rootElement) {
-        this.container.appendChild(rootElement);
-        this.renderNode(rootId, rootElement, rendered);
-      }
-    });
-
-    // Draw all edges
-    setTimeout(() => this.drawAllLines(), 100);
-  },
-
-  createRootElement(nodeId) {
-    const node = GraphModel.nodes.get(nodeId);
-    if (!node) return null;
-
-    const rootElement = document.createElement("div");
-    rootElement.classList.add("tree-root");
-    rootElement.id = `root-${nodeId}`;
-    rootElement.setAttribute("data-node-id", nodeId);
-
-    rootElement.innerHTML = `
-      <div class="node-content root-content">
-        <span class="node-label">${node.label}</span>
-        <button class="add-btn" onclick="GraphApp.addChild(this)" title="Add child node">+</button>
-        <button class="link-btn" onclick="GraphApp.startLinking(this)" title="Link to another node">🔗</button>
-        <button class="remove-btn" onclick="GraphApp.removeNode(this)" title="Remove this root">×</button>
+  popup.innerHTML = `
+    <div class="math-popup-content">
+      <div class="math-header">
+        <h2>📊 Tree Computation Result</h2>
+        <button class="close-popup" onclick="closeMathPopup()">×</button>
       </div>
-      <div class="children"></div>
-    `;
-
-    return rootElement;
-  },
-
-  renderNode(nodeId, parentElement, rendered) {
-    if (rendered.has(nodeId)) return null;
-    rendered.add(nodeId);
-
-    const node = GraphModel.nodes.get(nodeId);
-    if (!node) return null;
-
-    // Get children container
-    const childrenContainer = parentElement.querySelector(".children");
-    if (!childrenContainer) return null;
-
-    // Render children
-    for (const childId of node.children) {
-      const childElement = this.createNodeElement(childId);
-      if (childElement) {
-        childrenContainer.appendChild(childElement);
-        this.renderNode(childId, childElement, rendered);
-      }
-    }
-
-    return parentElement;
-  },
-
-  createNodeElement(nodeId) {
-    const node = GraphModel.nodes.get(nodeId);
-    if (!node) return null;
-
-    const nodeElement = document.createElement("div");
-    nodeElement.classList.add("node");
-    nodeElement.setAttribute("data-node-id", nodeId);
-
-    nodeElement.innerHTML = `
-      <div class="line"></div>
-      <div class="node-content">
-        <span class="node-label">${node.label}</span>
-        <button class="add-btn" onclick="GraphApp.addChild(this)" title="Add child node">+</button>
-        <button class="link-btn" onclick="GraphApp.startLinking(this)" title="Link to another node">🔗</button>
-        <button class="remove-btn" onclick="GraphApp.removeNode(this)" title="Remove node">×</button>
+      <div class="math-body">
+        <div class="result-display">
+          <div class="result-label">Final Value:</div>
+          <div class="result-value">${result}</div>
+        </div>
+        <div class="computation-steps">
+          <h3>Computation Steps:</h3>
+          <div class="steps-container">
+            ${steps}
+            </div>
+          </div>
+        </div>
+        <div class="rules-info">
+          <h4>Rules Applied:</h4>
+          <ul>
+            <li>🍃 <strong>Leaf nodes</strong> (no children) = 2</li>
+            <li>➕ <strong>One child</strong> = child value + 1</li>
+            <li>✖️ <strong>Multiple children</strong> = (product of children values) + 1</li>
+            <li>🎯 <strong>Final step</strong> = root value + 1</li>
+          </ul>
+        </div>
       </div>
-      <div class="children"></div>
-    `;
+    </div>
+  `;
 
-    // Render children recursively
-    const childrenContainer = nodeElement.querySelector(".children");
-    for (const childId of node.children) {
-      // Check if child has already been rendered (shared node)
-      const existingChild = document.querySelector(
-        `[data-node-id="${childId}"]`
-      );
-      if (!existingChild) {
-        const childElement = this.createNodeElement(childId);
-        if (childElement) {
-          childrenContainer.appendChild(childElement);
-        }
-      }
+  document.body.appendChild(popup);
+
+  // Trigger animation
+  setTimeout(() => {
+    popup.classList.add("show");
+  }, 10);
+}
+
+// Get computation steps as HTML
+function getComputationSteps(tree, root) {
+  const steps = [];
+  const memo = new Map();
+
+  function evalNode(node, depth = 0) {
+    if (memo.has(node)) return memo.get(node);
+
+    const children = Array.isArray(tree[node]) ? tree[node] : [];
+    const indent = "&nbsp;&nbsp;".repeat(depth);
+
+    let value;
+    let stepText;
+
+    if (children.length === 0) {
+      value = 2;
+      stepText = `${indent}Node ${node}: <span class="leaf">leaf</span> = <strong>2</strong>`;
+    } else if (children.length === 1) {
+      const childVal = evalNode(children[0], depth + 1);
+      value = childVal + 1;
+      stepText = `${indent}Node ${node}: <span class="single">${childVal} + 1</span> = <strong>${value}</strong>`;
+    } else {
+      const childValues = children.map((c) => evalNode(c, depth + 1));
+      const product = childValues.join(" × ");
+      value = childValues.reduce((a, b) => a * b, 1);
+      const productValue = value;
+      value = value + 1;
+      stepText = `${indent}Node ${node}: <span class="multiple">${product} + 1</span> = <strong>${value}</strong>`;
     }
 
-    // Trigger animation
-    setTimeout(() => {
-      nodeElement.style.opacity = "1";
-    }, 10);
-
-    return nodeElement;
-  },
-
-  // Animation-specific methods
-  highlightNode(nodeId, className = "highlight") {
-    const elements = document.querySelectorAll(`[data-node-id="${nodeId}"]`);
-    elements.forEach((el) => {
-      const content = el.querySelector(".node-content");
-      if (content) content.classList.add(className);
-    });
-  },
-
-  unhighlightNode(nodeId, className = "highlight") {
-    const elements = document.querySelectorAll(`[data-node-id="${nodeId}"]`);
-    elements.forEach((el) => {
-      const content = el.querySelector(".node-content");
-      if (content) content.classList.remove(className);
-    });
-  },
-
-  highlightSubtree(nodeIds, className = "subtree-highlight") {
-    nodeIds.forEach((nodeId) => this.highlightNode(nodeId, className));
-  },
-
-  unhighlightSubtree(nodeIds, className = "subtree-highlight") {
-    nodeIds.forEach((nodeId) => this.unhighlightNode(nodeId, className));
-  },
-
-  showNodeValue(nodeId, value) {
-    const elements = document.querySelectorAll(`[data-node-id="${nodeId}"]`);
-    elements.forEach((el) => {
-      let valueLabel = el.querySelector(".node-value");
-      if (!valueLabel) {
-        valueLabel = document.createElement("div");
-        valueLabel.className = "node-value";
-        const content = el.querySelector(".node-content");
-        if (content) content.appendChild(valueLabel);
-      }
-      valueLabel.textContent = `= ${value}`;
-      valueLabel.classList.add("show");
-    });
-  },
-
-  hideAllNodeValues() {
-    const valueLabels = document.querySelectorAll(".node-value");
-    valueLabels.forEach((label) => label.remove());
-  },
-
-  pulseEdge(fromId, toId) {
-    // Find the edge SVG path and animate it
-    const container = document.querySelector(".canvas-container");
-    if (!this.svg || !container) return;
-
-    const parentElements = document.querySelectorAll(
-      `[data-node-id="${fromId}"]`
+    steps.push(
+      `<div class="step" style="animation-delay: ${
+        steps.length * 0.1
+      }s">${stepText}</div>`
     );
-    const childElements = document.querySelectorAll(`[data-node-id="${toId}"]`);
+    memo.set(node, value);
+    return value;
+  }
 
-    if (parentElements.length > 0 && childElements.length > 0) {
-      const parentContent = parentElements[0].querySelector(".node-content");
-      const childContent = childElements[0].querySelector(".node-content");
+  const rootValue = evalNode(root);
+  return steps.reverse().join("");
+}
 
-      if (parentContent && childContent) {
-        const parentRect = parentContent.getBoundingClientRect();
-        const childRect = childContent.getBoundingClientRect();
-        const containerRect = container.getBoundingClientRect();
+// Close math popup
+function closeMathPopup() {
+  const popup = document.querySelector(".math-popup");
+  if (popup) {
+    popup.classList.remove("show");
+    setTimeout(() => popup.remove(), 300);
+  }
+}
 
-        const x1 =
-          parentRect.left +
-          parentRect.width / 2 -
-          containerRect.left +
-          container.scrollLeft;
-        const y1 = parentRect.bottom - containerRect.top + container.scrollTop;
-        const x2 =
-          childRect.left +
-          childRect.width / 2 -
-          containerRect.left +
-          container.scrollLeft;
-        const y2 = childRect.top - containerRect.top + container.scrollTop;
+// Draw SVG lines connecting nodes
+function drawAllLines() {
+  const svg = document.getElementById("linesCanvas");
+  const container = document.querySelector(".canvas-container");
 
-        const path = document.createElementNS(
-          "http://www.w3.org/2000/svg",
-          "path"
-        );
-        const midY = (y1 + y2) / 2;
-        const d = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+  // Set SVG dimensions
+  svg.setAttribute("width", container.scrollWidth);
+  svg.setAttribute("height", container.scrollHeight);
 
-        path.setAttribute("d", d);
-        path.setAttribute("stroke", "#52c285");
-        path.setAttribute("stroke-width", "6");
-        path.setAttribute("fill", "none");
-        path.setAttribute("stroke-linecap", "round");
-        path.setAttribute("class", "pulse-edge");
+  // Clear existing lines
+  svg.innerHTML = "";
 
-        this.svg.appendChild(path);
+  // Get all nodes
+  const nodes = document.querySelectorAll(".node");
 
-        // Remove after animation
-        setTimeout(() => path.remove(), 1000);
-      }
-    }
-  },
+  nodes.forEach((node) => {
+    const children = node.querySelector(".children")?.children;
+    if (!children || children.length === 0) return;
 
-  dimGraph() {
-    const container = document.getElementById("treeContainer");
-    if (container) container.classList.add("dimmed");
-  },
+    const parentContent = node.querySelector(".node-content");
+    const parentRect = parentContent.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
 
-  undimGraph() {
-    const container = document.getElementById("treeContainer");
-    if (container) container.classList.remove("dimmed");
-  },
+    const parentX =
+      parentRect.left +
+      parentRect.width / 2 -
+      containerRect.left +
+      container.scrollLeft;
+    const parentY = parentRect.bottom - containerRect.top + container.scrollTop;
 
-  drawAllLines() {
-    const container = document.querySelector(".canvas-container");
-    if (!this.svg || !container) return;
+    Array.from(children).forEach((child) => {
+      const childContent = child.querySelector(".node-content");
+      const childRect = childContent.getBoundingClientRect();
 
-    // Set SVG dimensions
-    this.svg.setAttribute("width", container.scrollWidth);
-    this.svg.setAttribute("height", container.scrollHeight);
-
-    // Clear existing lines
-    this.svg.innerHTML = "";
-
-    // Draw edges for all nodes
-    for (const [nodeId, node] of GraphModel.nodes) {
-      this.drawNodeEdges(nodeId, node, container);
-    }
-  },
-
-  drawNodeEdges(nodeId, node, container) {
-    const nodeElements = document.querySelectorAll(
-      `[data-node-id="${nodeId}"]`
-    );
-
-    // For each instance of this node in the DOM
-    nodeElements.forEach((parentElement) => {
-      const parentContent = parentElement.querySelector(".node-content");
-      if (!parentContent) return;
-
-      const parentRect = parentContent.getBoundingClientRect();
-      const containerRect = container.getBoundingClientRect();
-
-      const parentX =
-        parentRect.left +
-        parentRect.width / 2 -
+      const childX =
+        childRect.left +
+        childRect.width / 2 -
         containerRect.left +
         container.scrollLeft;
-      const parentY =
-        parentRect.bottom - containerRect.top + container.scrollTop;
+      const childY = childRect.top - containerRect.top + container.scrollTop;
 
-      // Draw line to each child
-      for (const childId of node.children) {
-        const childElements = document.querySelectorAll(
-          `[data-node-id="${childId}"]`
-        );
-
-        childElements.forEach((childElement) => {
-          const childContent = childElement.querySelector(".node-content");
-          if (!childContent) return;
-
-          const childRect = childContent.getBoundingClientRect();
-
-          const childX =
-            childRect.left +
-            childRect.width / 2 -
-            containerRect.left +
-            container.scrollLeft;
-          const childY =
-            childRect.top - containerRect.top + container.scrollTop;
-
-          // Create curved path
-          this.drawEdge(parentX, parentY, childX, childY);
-        });
-      }
-    });
-  },
-
-  drawEdge(x1, y1, x2, y2) {
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    const midY = (y1 + y2) / 2;
-
-    const d = `M ${x1} ${y1} 
-               C ${x1} ${midY}, 
-                 ${x2} ${midY}, 
-                 ${x2} ${y2}`;
-
-    path.setAttribute("d", d);
-    path.setAttribute(
-      "stroke",
-      getComputedStyle(document.documentElement).getPropertyValue(
-        "--line-color"
-      )
-    );
-    path.setAttribute("stroke-width", "3");
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke-linecap", "round");
-
-    this.svg.appendChild(path);
-  },
-
-  updateGammaDisplay(value = "?") {
-    const display = document.getElementById("gammaDisplay");
-    if (display) {
-      display.textContent = `γ(S) = ${value}`;
-    }
-  },
-};
-
-// ============================================================================
-// ANIMATED EVALUATION MODULE
-// ============================================================================
-const AnimatedEvaluation = {
-  popup: null,
-  algebraPanel: null,
-  forestResult: null,
-
-  async start() {
-    // Disable editing during animation
-    this.disableEditing();
-
-    // Clear any previous values
-    GraphModel.clearValues();
-    Renderer.hideAllNodeValues();
-
-    // Compute forest evaluation
-    this.forestResult = GraphModel.evaluateForest();
-
-    if (this.forestResult.isEmpty) {
-      GraphApp.showNotification(
-        "Forest is empty! Add some roots and nodes first. 🌲"
+      // Create curved path
+      const path = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "path"
       );
-      this.enableEditing();
-      return;
-    }
-
-    // Create and show popup
-    this.createPopup();
-
-    // Build animation sequence for forest
-    const steps = [() => this.animateStep_IntroduceForest()];
-
-    // Add steps for each tree
-    this.forestResult.trees.forEach((tree, treeIndex) => {
-      steps.push(() => this.animateTree(tree, treeIndex));
-    });
-
-    // Final forest sum
-    steps.push(() => this.animateStep_FinalForestSum());
-
-    AnimationEngine.onCompleteCallback = () => {
-      this.onAnimationComplete();
-    };
-
-    await AnimationEngine.runSequence(steps);
-  },
-
-  async animateStep_IntroduceForest() {
-    // Introduce the forest
-    const treeCount = this.forestResult.trees.length;
-    const plural = treeCount > 1 ? "trees" : "tree";
-
-    this.updateAlgebraPanel(`
-      <div class="algebra-line animate-in">
-        <span class="formula-label">🌲 Evaluating Multi-Root Forest</span>
-      </div>
-      <div class="algebra-line animate-in">
-        Forest contains <strong>${treeCount}</strong> ${plural}
-      </div>
-      <div class="algebra-line animate-in">
-        <span class="formula-label">Formula:</span> γ(Forest) = Σ γ(Tree<sub>i</sub>)
-      </div>
-    `);
-
-    // Highlight all roots
-    const roots = GraphModel.getRoots();
-    for (const rootId of roots) {
-      Renderer.highlightNode(rootId, "highlight-s");
-    }
-
-    await AnimationEngine.delay(2000);
-
-    for (const rootId of roots) {
-      Renderer.unhighlightNode(rootId, "highlight-s");
-    }
-  },
-
-  async animateTree(tree, treeIndex) {
-    // Step 1: Highlight this tree's root
-    this.updateAlgebraPanel(`
-      <div class="algebra-line">
-        <span class="formula-label">🌲 Forest Evaluation</span>
-      </div>
-      <div class="algebra-line">
-        Forest contains <strong>${this.forestResult.trees.length}</strong> ${
-      this.forestResult.trees.length > 1 ? "trees" : "tree"
-    }
-      </div>
-      <div class="algebra-line separator"></div>
-      <div class="algebra-line animate-in highlight-current">
-        <span class="step-label">Evaluating Tree ${treeIndex + 1}:</span> ${
-      tree.rootLabel
-    }
-      </div>
-    `);
-
-    Renderer.dimGraph();
-    const allTreeNodes = GraphModel.getSubtreeNodes(tree.rootId);
-    allTreeNodes.add(tree.rootId);
-    Renderer.highlightSubtree(Array.from(allTreeNodes), "subtree-active");
-    Renderer.highlightNode(tree.rootId, "highlight-sprime");
-
-    await AnimationEngine.delay(1500);
-
-    Renderer.unhighlightNode(tree.rootId, "highlight-sprime");
-
-    // Step 2: Show S′ for this root
-    this.updateAlgebraPanel(`
-      <div class="algebra-line">
-        <span class="formula-label">🌲 Tree ${treeIndex + 1}:</span> ${
-      tree.rootLabel
-    }
-      </div>
-      <div class="algebra-line">
-        γ(${tree.rootLabel}) = γ(${tree.rootLabel}′) + Σ γ(I<sub>S</sub>(child))
-      </div>
-      <div class="algebra-line animate-in">
-        <span class="step-label">γ(${tree.rootLabel}′):</span> ${
-      tree.gammaPrime
-    } 
-        <span class="note">(root in isolation)</span>
-      </div>
-    `);
-
-    await AnimationEngine.delay(1500);
-
-    // Step 3: Evaluate each subtree
-    for (let i = 0; i < tree.subtrees.length; i++) {
-      await this.animateSubtree(tree, tree.subtrees[i], i, treeIndex);
-    }
-
-    // Step 4: Show tree total
-    Renderer.unhighlightSubtree(Array.from(allTreeNodes), "subtree-active");
-    Renderer.highlightNode(tree.rootId, "final-highlight");
-
-    const subtreeSum =
-      tree.subtrees.length > 0
-        ? tree.subtrees.map((st) => st.value).join(" + ")
-        : "0";
-
-    this.updateAlgebraPanel(`
-      <div class="algebra-line">
-        <span class="formula-label">🌲 Tree ${treeIndex + 1}:</span> ${
-      tree.rootLabel
-    }
-      </div>
-      <div class="algebra-line">
-        γ(${tree.rootLabel}) = ${tree.gammaPrime}${
-      tree.subtrees.length > 0 ? " + " + subtreeSum : ""
-    }
-      </div>
-      <div class="algebra-line result animate-in">
-        <strong>γ(${tree.rootLabel}) = ${tree.total}</strong> ✓
-      </div>
-    `);
-
-    Renderer.showNodeValue(tree.rootId, tree.total);
-
-    await AnimationEngine.delay(2000);
-
-    Renderer.unhighlightNode(tree.rootId, "final-highlight");
-    Renderer.undimGraph();
-  },
-
-  async animateSubtree(tree, subtree, subtreeIndex, treeIndex) {
-    // Pulse edge
-    Renderer.pulseEdge(tree.rootId, subtree.rootId);
-    await AnimationEngine.delay(500);
-
-    // Get all nodes in this subtree
-    const subtreeNodes = GraphModel.getSubtreeNodes(subtree.rootId);
-
-    // Highlight subtree
-    Renderer.dimGraph();
-    Renderer.highlightSubtree(Array.from(subtreeNodes), "node-evaluating");
-
-    this.updateAlgebraPanel(`
-      <div class="algebra-line">
-        <span class="formula-label">🌲 Tree ${treeIndex + 1}:</span> ${
-      tree.rootLabel
-    }
-      </div>
-      <div class="algebra-line">
-        <span class="step-label">γ(${tree.rootLabel}′):</span> ${
-      tree.gammaPrime
-    }
-      </div>
-      <div class="algebra-line animate-in highlight-current">
-        <span class="step-label">Computing:</span> γ(I<sub>S</sub>(${
-          subtree.label
-        }))...
-      </div>
-    `);
-
-    await AnimationEngine.delay(800);
-
-    // Evaluate bottom-up
-    const evalOrder = GraphModel.getEvaluationOrder(subtree.rootId);
-    const memo = new Map();
-
-    for (const nodeId of evalOrder) {
-      const node = GraphModel.nodes.get(nodeId);
-      if (!node) continue;
-
-      Renderer.highlightNode(nodeId, "node-evaluating");
-
-      const children = Array.from(node.children);
-      let value;
-      let formula;
-
-      if (children.length === 0) {
-        value = 2;
-        formula = `${node.label} (leaf) = 2`;
-      } else if (children.length === 1) {
-        const childValue = memo.get(children[0]) || 2;
-        value = childValue + 1;
-        formula = `${node.label} = ${childValue} + 1 = ${value}`;
-      } else {
-        const childValues = children.map((cid) => memo.get(cid) || 2);
-        const product = childValues.reduce((a, b) => a * b, 1);
-        value = product + 1;
-        formula = `${node.label} = (${childValues.join(" × ")}) + 1 = ${value}`;
-      }
-
-      memo.set(nodeId, value);
-      node.value = value;
-
-      this.showFormulaTooltip(nodeId, formula);
-
-      await AnimationEngine.delay(600);
-
-      Renderer.showNodeValue(nodeId, value);
-      Renderer.unhighlightNode(nodeId, "node-evaluating");
-      this.hideFormulaTooltip();
-
-      await AnimationEngine.delay(300);
-    }
-
-    // Subtree complete
-    Renderer.unhighlightSubtree(Array.from(subtreeNodes), "node-evaluating");
-    Renderer.undimGraph();
-
-    await AnimationEngine.delay(500);
-  },
-
-  async animateStep_FinalForestSum() {
-    // Show final forest sum
-    Renderer.dimGraph();
-
-    const treeLines = this.forestResult.trees
-      .map(
-        (tree, i) => `
-      <div class="algebra-line">
-        <span class="step-label">Tree ${i + 1} (${
-          tree.rootLabel
-        }):</span> γ = ${tree.total}
-      </div>
-    `
-      )
-      .join("");
-
-    const treeValues = this.forestResult.trees.map((t) => t.total).join(" + ");
-
-    this.updateAlgebraPanel(`
-      <div class="algebra-line">
-        <span class="formula-label">🌲 Final Forest Calculation</span>
-      </div>
-      <div class="algebra-line separator"></div>
-      ${treeLines}
-      <div class="algebra-line separator"></div>
-      <div class="algebra-line animate-in">
-        γ(Forest) = ${treeValues}
-      </div>
-      <div class="algebra-line result animate-in">
-        <strong>γ(Forest) = ${this.forestResult.forestTotal}</strong> 🎉
-      </div>
-    `);
-
-    // Highlight all roots
-    const roots = GraphModel.getRoots();
-    for (const rootId of roots) {
-      Renderer.highlightNode(rootId, "final-highlight");
-    }
-
-    Renderer.updateGammaDisplay(this.forestResult.forestTotal);
-
-    await AnimationEngine.delay(2500);
-
-    for (const rootId of roots) {
-      Renderer.unhighlightNode(rootId, "final-highlight");
-    }
-    Renderer.undimGraph();
-  },
-
-  createPopup() {
-    // Remove existing popup
-    if (this.popup) this.popup.remove();
-
-    this.popup = document.createElement("div");
-    this.popup.className = "animation-popup";
-    this.popup.innerHTML = `
-      <div class="animation-popup-content">
-        <div class="animation-header">
-          <h2>🎬 Animated Decomposition</h2>
-          <div class="animation-controls">
-            <button class="control-btn-small" onclick="AnimatedEvaluation.pause()">⏸ Pause</button>
-            <button class="control-btn-small" onclick="AnimatedEvaluation.fastForward()">⏩ Skip</button>
-            <button class="control-btn-small" onclick="AnimatedEvaluation.close()">✕ Close</button>
-          </div>
-        </div>
-        <div class="animation-body">
-          <div class="algebra-panel" id="algebraPanel">
-            <div class="algebra-line">Initializing...</div>
-          </div>
-          <div class="formula-tooltip" id="formulaTooltip" style="display: none;"></div>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(this.popup);
-    this.algebraPanel = document.getElementById("algebraPanel");
-
-    setTimeout(() => this.popup.classList.add("show"), 10);
-  },
-
-  updateAlgebraPanel(html) {
-    if (this.algebraPanel) {
-      this.algebraPanel.innerHTML = html;
-    }
-  },
-
-  showFormulaTooltip(nodeId, formula) {
-    const tooltip = document.getElementById("formulaTooltip");
-    if (tooltip) {
-      tooltip.textContent = formula;
-      tooltip.style.display = "block";
-    }
-  },
-
-  hideFormulaTooltip() {
-    const tooltip = document.getElementById("formulaTooltip");
-    if (tooltip) {
-      tooltip.style.display = "none";
-    }
-  },
-
-  disableEditing() {
-    const buttons = document.querySelectorAll(
-      ".add-btn, .remove-btn, .link-btn"
-    );
-    buttons.forEach((btn) => (btn.disabled = true));
-
-    const controls = document.querySelectorAll(".control-btn");
-    controls.forEach((btn) => {
-      if (!btn.textContent.includes("Calculate")) {
-        btn.disabled = true;
-      }
-    });
-  },
-
-  enableEditing() {
-    const buttons = document.querySelectorAll(
-      ".add-btn, .remove-btn, .link-btn"
-    );
-    buttons.forEach((btn) => (btn.disabled = false));
-
-    const controls = document.querySelectorAll(".control-btn");
-    controls.forEach((btn) => (btn.disabled = false));
-  },
-
-  onAnimationComplete() {
-    // Add replay button
-    if (this.algebraPanel) {
-      const replayBtn = document.createElement("button");
-      replayBtn.className = "replay-btn";
-      replayBtn.textContent = "🔄 Replay Animation";
-      replayBtn.onclick = () => {
-        AnimationEngine.reset();
-        this.start();
-      };
-      this.algebraPanel.appendChild(replayBtn);
-    }
-
-    this.enableEditing();
-  },
-
-  pause() {
-    if (AnimationEngine.isPaused) {
-      AnimationEngine.resume();
-      const btn = event.target;
-      btn.textContent = "⏸ Pause";
-    } else {
-      AnimationEngine.pause();
-      const btn = event.target;
-      btn.textContent = "▶ Resume";
-    }
-  },
-
-  fastForward() {
-    AnimationEngine.fastForward();
-  },
-
-  close() {
-    if (this.popup) {
-      this.popup.classList.remove("show");
-      setTimeout(() => {
-        if (this.popup) this.popup.remove();
-        this.popup = null;
-      }, 300);
-    }
-    AnimationEngine.reset();
-    this.enableEditing();
-    Renderer.undimGraph();
-    Renderer.hideAllNodeValues();
-  },
-};
-
-// ============================================================================
-// INTERACTION MODULE (Controller)
-// ============================================================================
-const GraphApp = {
-  currentTheme: 0,
-  isFlipped: false,
-  isPointMode: false,
-  linkMode: {
-    active: false,
-    sourceNodeId: null,
-  },
-
-  init() {
-    GraphModel.init();
-    Renderer.init();
-    this.setupEventListeners();
-    Renderer.renderGraph();
-    console.log("Graph & Tree Builder initialized!");
-  },
-
-  setupEventListeners() {
-    // Window resize
-    window.addEventListener("resize", () => {
-      setTimeout(() => Renderer.drawAllLines(), 100);
-    });
-
-    // Canvas scroll
-    const container = document.querySelector(".canvas-container");
-    if (container) {
-      container.addEventListener("scroll", () => {
-        requestAnimationFrame(() => Renderer.drawAllLines());
-      });
-    }
-
-    // Escape key to cancel link mode
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this.linkMode.active) {
-        this.cancelLinking();
-      }
-    });
-
-    // Click outside to cancel link mode
-    document.addEventListener("click", (e) => {
-      if (
-        this.linkMode.active &&
-        !e.target.closest(".link-btn") &&
-        !e.target.closest(".node-content")
-      ) {
-        this.cancelLinking();
-      }
-    });
-  },
-
-  addChild(button) {
-    const nodeElement = button.closest("[data-node-id]");
-    if (!nodeElement) return;
-
-    const parentId = parseInt(nodeElement.getAttribute("data-node-id"));
-
-    // Limit children per node
-    const parent = GraphModel.nodes.get(parentId);
-    if (parent && parent.children.size >= 10) {
-      this.showNotification("Maximum 10 children per node! 🌿");
-      return;
-    }
-
-    // Add node to model
-    const newNodeId = GraphModel.addNode(parentId);
-
-    // Re-render
-    Renderer.renderGraph();
-    this.showNotification(`Added Node ${newNodeId}! ✨`);
-  },
-
-  createNewRoot() {
-    // Create a new independent root node
-    const newRootId = GraphModel.createRoot();
-
-    // Re-render
-    Renderer.renderGraph();
-    this.showNotification(`Created new root tree! 🌲`);
-  },
-
-  removeNode(button) {
-    const nodeElement = button.closest("[data-node-id]");
-    if (!nodeElement) return;
-
-    const nodeId = parseInt(nodeElement.getAttribute("data-node-id"));
-
-    const result = GraphModel.removeNode(nodeId);
-
-    if (!result.success) {
-      this.showNotification(result.error + " 🌳");
-      return;
-    }
-
-    // Animate removal
-    nodeElement.style.animation = "nodeDisappear 0.3s ease-out";
-
-    setTimeout(() => {
-      Renderer.renderGraph();
-      this.showNotification("Node removed! 🗑️");
-    }, 300);
-  },
-
-  startLinking(button) {
-    const nodeElement = button.closest("[data-node-id]");
-    if (!nodeElement) return;
-
-    const nodeId = parseInt(nodeElement.getAttribute("data-node-id"));
-
-    if (!this.linkMode.active) {
-      // Start link mode
-      this.linkMode.active = true;
-      this.linkMode.sourceNodeId = nodeId;
-
-      // Highlight source node
-      const nodeContent = nodeElement.querySelector(".node-content");
-      if (nodeContent) nodeContent.classList.add("link-source");
-      button.classList.add("active");
-
-      this.showNotification(
-        "Link mode: Click 🔗 on target node or press Esc to cancel"
+      const midY = (parentY + childY) / 2;
+
+      const d = `M ${parentX} ${parentY} 
+                 C ${parentX} ${midY}, 
+                   ${childX} ${midY}, 
+                   ${childX} ${childY}`;
+
+      path.setAttribute("d", d);
+      path.setAttribute(
+        "stroke",
+        getComputedStyle(document.documentElement).getPropertyValue(
+          "--line-color"
+        )
       );
-    } else {
-      // Complete the link
-      const targetNodeId = nodeId;
-      const result = GraphModel.addEdge(
-        this.linkMode.sourceNodeId,
-        targetNodeId
-      );
+      path.setAttribute("stroke-width", "3");
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke-linecap", "round");
 
-      if (!result.success) {
-        this.showNotification("❌ " + result.error);
-      } else {
-        this.showNotification("✅ Nodes linked successfully!");
-        Renderer.renderGraph();
-      }
-
-      this.cancelLinking();
-    }
-  },
-
-  cancelLinking() {
-    if (this.linkMode.active) {
-      // Remove highlights
-      const sourceElements = document.querySelectorAll(".link-source");
-      sourceElements.forEach((el) => el.classList.remove("link-source"));
-
-      const activeButtons = document.querySelectorAll(".link-btn.active");
-      activeButtons.forEach((btn) => btn.classList.remove("active"));
-
-      this.linkMode.active = false;
-      this.linkMode.sourceNodeId = null;
-    }
-  },
-
-  reset() {
-    if (confirm("Are you sure you want to reset the graph? 🔄")) {
-      GraphModel.init();
-      Renderer.renderGraph();
-      Renderer.updateGammaDisplay("?");
-      this.showNotification("Graph reset! Start building again 🌱");
-    }
-  },
-
-  calculate() {
-    try {
-      // Start animated evaluation
-      AnimatedEvaluation.start();
-    } catch (error) {
-      this.showNotification("Error calculating γ(S): " + error.message);
-      console.error(error);
-      AnimatedEvaluation.enableEditing();
-    }
-  },
-
-  // Keep old static popup as fallback (can be accessed via Shift+Click or removed)
-  showDecompositionPopup_OLD(result) {
-    // Remove existing popup
-    const existing = document.querySelector(".math-popup");
-    if (existing) existing.remove();
-
-    const popup = document.createElement("div");
-    popup.className = "math-popup";
-
-    // Build steps HTML
-    let stepsHTML = "";
-    result.steps.forEach((step, index) => {
-      const typeClass = step.type || "";
-      stepsHTML += `
-        <div class="step ${typeClass}" style="animation-delay: ${
-        index * 0.05
-      }s">
-          ${step.text}
-          ${
-            step.expansion
-              ? `<div class="step-expansion">${step.expansion}</div>`
-              : ""
-          }
-          ${
-            step.value !== undefined
-              ? `<span class="step-value"> = <strong>${step.value}</strong></span>`
-              : ""
-          }
-        </div>
-      `;
+      svg.appendChild(path);
     });
+  });
+}
 
-    // Build root explanation
-    const rootNode = GraphModel.nodes.get(GraphModel.rootId);
-    const childrenArray = Array.from(rootNode.children);
-    const childLabels = childrenArray
-      .map((cid) => {
-        const child = GraphModel.nodes.get(cid);
-        return child ? child.label : "?";
-      })
-      .join(", ");
+// Show notification message
+function showNotification(message) {
+  // Remove existing notification
+  const existing = document.querySelector(".notification");
+  if (existing) existing.remove();
 
-    popup.innerHTML = `
-      <div class="math-popup-content">
-        <div class="math-header">
-          <h2>📊 γ(S) Decomposition</h2>
-          <button class="close-popup" onclick="GraphApp.closePopup()">×</button>
-        </div>
-        <div class="math-body">
-          <div class="result-display">
-            <div class="result-label">Total γ(S):</div>
-            <div class="result-value">${result.total}</div>
-          </div>
-          
-          <div class="formula-explanation">
-            <h3>Formula:</h3>
-            <div class="formula-box">
-              <div>γ(Root) = γ(S′) + Σ γ(I(child))</div>
-              <div class="formula-note">where S′ is the root without children</div>
-            </div>
-          </div>
+  const notification = document.createElement("div");
+  notification.className = "notification";
+  notification.textContent = message;
+  notification.style.cssText = `
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 15px 25px;
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    z-index: 1000;
+    animation: slideIn 0.3s ease-out;
+    font-size: 14px;
+    backdrop-filter: blur(10px);
+  `;
 
-          <div class="computation-steps">
-            <h3>Detailed Computation:</h3>
-            ${
-              childrenArray.length > 0
-                ? `
-              <div class="root-breakdown">
-                <strong>γ(Root) = 1 (γ(S′))</strong>
-                ${childrenArray
-                  .map((cid) => {
-                    const child = GraphModel.nodes.get(cid);
-                    const childGamma = result.steps.find((s) =>
-                      s.text.includes(`γ(${child?.label})`)
-                    )?.value;
-                    return `<div>+ γ(${child?.label}) = ${
-                      childGamma || "?"
-                    }</div>`;
-                  })
-                  .join("")}
-                <div class="total-line">= <strong>${result.total}</strong></div>
-              </div>
-            `
-                : '<div class="root-breakdown">γ(Root) = 1 (no children)</div>'
-            }
-            <div class="steps-container">
-              ${stepsHTML}
-            </div>
-          </div>
+  document.body.appendChild(notification);
 
-          <div class="rules-info">
-            <h4>γ(S) Definition:</h4>
-            <ul>
-              <li>🌱 For any node v: <strong>γ(v) = 1 + Σ γ(c)</strong> for all children c</li>
-              <li>🍃 Leaf nodes (no children): <strong>γ(leaf) = 1</strong></li>
-              <li>🎯 Shared nodes (multiple parents) are computed once (memoization)</li>
-              <li>🔁 Prevents exponential recomputation in DAGs</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    `;
+  setTimeout(() => {
+    notification.style.animation = "slideOut 0.3s ease-out";
+    setTimeout(() => notification.remove(), 300);
+  }, 2500);
+}
 
-    document.body.appendChild(popup);
-
-    // Trigger animation
-    setTimeout(() => {
-      popup.classList.add("show");
-    }, 10);
-  },
-
-  closePopup() {
-    const popup = document.querySelector(".math-popup");
-    if (popup) {
-      popup.classList.remove("show");
-      setTimeout(() => popup.remove(), 300);
-    }
-  },
-
-  toggleTheme() {
-    const body = document.body;
-
-    // Remove all theme classes
-    body.classList.remove("dark-theme", "plain-theme");
-
-    // Cycle through themes
-    this.currentTheme = (this.currentTheme + 1) % 3;
-
-    const btn = event.target;
-
-    switch (this.currentTheme) {
-      case 0: // Purple (default)
-        btn.textContent = "🌙 Theme";
-        this.showNotification("Purple gradient theme activated! 💜");
-        break;
-      case 1: // Dark Black
-        body.classList.add("dark-theme");
-        btn.textContent = "🖤 Theme";
-        this.showNotification("Dark black theme activated! 🖤");
-        break;
-      case 2: // Plain/Default
-        body.classList.add("plain-theme");
-        btn.textContent = "⚪ Theme";
-        this.showNotification("Plain theme activated! 📄");
-        break;
-    }
-
-    // Redraw lines with new colors
-    setTimeout(() => Renderer.drawAllLines(), 50);
-  },
-
-  flipTree() {
-    const treeContainer = document.getElementById("treeContainer");
-    this.isFlipped = !this.isFlipped;
-
-    if (this.isFlipped) {
-      treeContainer.classList.add("flipped");
-      this.showNotification("Graph flipped upside down! 🔃");
-    } else {
-      treeContainer.classList.remove("flipped");
-      this.showNotification("Graph flipped to normal! 🔃");
-    }
-
-    // Redraw lines after flip animation
-    setTimeout(() => Renderer.drawAllLines(), 650);
-  },
-
-  togglePointMode() {
-    const treeContainer = document.getElementById("treeContainer");
-    this.isPointMode = !this.isPointMode;
-
-    if (this.isPointMode) {
-      treeContainer.classList.add("point-mode");
-      this.showNotification("Point mode activated! Nodes as dots ⚫");
-    } else {
-      treeContainer.classList.remove("point-mode");
-      this.showNotification("Normal mode activated! Full nodes 🔵");
-    }
-
-    // Redraw lines after transition
-    setTimeout(() => Renderer.drawAllLines(), 450);
-  },
-
-  showNotification(message) {
-    // Remove existing notification
-    const existing = document.querySelector(".notification");
-    if (existing) existing.remove();
-
-    const notification = document.createElement("div");
-    notification.className = "notification";
-    notification.textContent = message;
-    notification.style.cssText = `
-      position: fixed;
-      top: 80px;
-      right: 20px;
-      background: rgba(0, 0, 0, 0.8);
-      color: white;
-      padding: 15px 25px;
-      border-radius: 10px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-      z-index: 1000;
-      animation: slideIn 0.3s ease-out;
-      font-size: 14px;
-      backdrop-filter: blur(10px);
-    `;
-
-    document.body.appendChild(notification);
-
-    setTimeout(() => {
-      notification.style.animation = "slideOut 0.3s ease-out";
-      setTimeout(() => notification.remove(), 300);
-    }, 2500);
-  },
-};
-
-// ============================================================================
-// INITIALIZATION
-// ============================================================================
-window.addEventListener("load", () => {
-  GraphApp.init();
-});
-
-// Add CSS animations
+// Add CSS animations for notifications
 const style = document.createElement("style");
 style.textContent = `
   @keyframes slideIn {
-    from { transform: translateX(400px); opacity: 0; }
-    to { transform: translateX(0); opacity: 1; }
+    from {
+      transform: translateX(400px);
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
   }
   
   @keyframes slideOut {
-    from { transform: translateX(0); opacity: 1; }
-    to { transform: translateX(400px); opacity: 0; }
+    from {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    to {
+      transform: translateX(400px);
+      opacity: 0;
+    }
   }
   
   @keyframes nodeDisappear {
-    from { opacity: 1; transform: scale(1); }
-    to { opacity: 0; transform: scale(0.5) translateY(-20px); }
+    from {
+      opacity: 1;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(0.5) translateY(-20px);
+    }
   }
   
   @keyframes popupAppear {
-    from { opacity: 0; transform: scale(0.7) translateY(50px); }
-    to { opacity: 1; transform: scale(1) translateY(0); }
+    from {
+      opacity: 0;
+      transform: scale(0.7) translateY(50px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
   }
   
   @keyframes stepAppear {
-    from { opacity: 0; transform: translateX(-20px); }
-    to { opacity: 1; transform: translateX(0); }
-  }
-
-  @keyframes pulse {
-    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(82, 194, 133, 0.7); }
-    50% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(82, 194, 133, 0); }
-  }
-  
-  /* Link mode styles */
-  .link-source {
-    position: relative;
+    from {
+      opacity: 0;
+      transform: translateX(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
   }
   
-  .link-source .node-content {
-    animation: pulse 1.5s ease-in-out infinite;
-    border: 3px solid #52c285;
+  .math-popup {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
   }
   
-  .link-btn.active {
-    background: #52c285 !important;
-    color: white !important;
-    transform: scale(1.2);
+  .math-popup.show {
+    opacity: 1;
+  }
+  
+  .math-popup-content {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 20px;
+    max-width: 600px;
+    width: 90%;
+    max-height: 80vh;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    animation: popupAppear 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  
+  body.dark-theme .math-popup-content {
+    background: linear-gradient(135deg, #1a1a1a 0%, #0a0a0a 100%);
+    border: 2px solid #333;
+  }
+  
+  body.light-theme .math-popup-content {
+    background: linear-gradient(135deg, #ffffff 0%, #f0f0f0 100%);
+    color: #333;
+  }
+  
+  body.plain-theme .math-popup-content {
+    background: white;
+    color: #000000;
+    border: 3px solid #000000;
+  }
+  
+  body.plain-theme .math-popup {
+    background: rgba(0, 0, 0, 0.5);
+  }
+  
+  .math-header {
+    padding: 25px 30px;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .math-header h2 {
+    margin: 0;
+    font-size: 24px;
+    color: white;
+  }
+  
+  body.light-theme .math-header h2 {
+    color: #333;
+  }
+  
+  body.plain-theme .math-header {
+    border-bottom: 2px solid #000000;
+  }
+  
+  body.plain-theme .math-header h2 {
+    color: #000000;
+  }
+  
+  .close-popup {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    border: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    font-size: 28px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  
+  .close-popup:hover {
+    background: rgba(255, 255, 255, 0.3);
+    transform: rotate(90deg);
+  }
+  
+  body.plain-theme .close-popup {
+    background: white;
+    color: #000000;
+    border: 2px solid #000000;
+  }
+  
+  body.plain-theme .close-popup:hover {
+    background: #f0f0f0;
+  }
+  
+  .math-body {
+    padding: 30px;
+    overflow-y: auto;
+    max-height: calc(80vh - 100px);
+    color: white;
+  }
+  
+  body.light-theme .math-body {
+    color: #333;
+  }
+  
+  body.plain-theme .math-body {
+    color: #000000;
+  }
+  
+  .result-display {
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 15px;
+    padding: 25px;
+    text-align: center;
+    margin-bottom: 25px;
+  }
+  
+  body.dark-theme .result-display {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: #444;
+  }
+  
+  body.light-theme .result-display {
+    background: rgba(0, 0, 0, 0.05);
+    border-color: #ddd;
+  }
+  
+  body.plain-theme .result-display {
+    background: white;
+    border: 2px solid #000000;
+  }
+  
+  .result-label {
+    font-size: 18px;
+    margin-bottom: 10px;
+    opacity: 0.9;
+  }
+  
+  .result-value {
+    font-size: 48px;
+    font-weight: bold;
+    color: #52c285;
+    text-shadow: 0 2px 10px rgba(82, 194, 133, 0.5);
+  }
+  
+  .computation-steps {
+    margin-bottom: 25px;
+  }
+  
+  .computation-steps h3 {
+    font-size: 18px;
+    margin-bottom: 15px;
+    color: rgba(255, 255, 255, 0.95);
+  }
+  
+  body.light-theme .computation-steps h3 {
+    color: #333;
+  }
+  
+  body.plain-theme .computation-steps h3 {
+    color: #000000;
+  }
+  
+  .steps-container {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 10px;
+    padding: 20px;
+    font-family: 'Courier New', monospace;
+  }
+  
+  body.light-theme .steps-container {
+    background: rgba(0, 0, 0, 0.05);
+  }
+  
+  body.plain-theme .steps-container {
+    background: #f9f9f9;
+    border: 1px solid #000000;
+  }
+  
+  .step {
+    padding: 8px 0;
+    animation: stepAppear 0.5s ease-out forwards;
+    opacity: 0;
+  }
+  
+  .step.final-step {
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 2px solid rgba(82, 194, 133, 0.5);
+    font-size: 16px;
+    color: #52c285;
+  }
+  
+  .step .leaf {
+    color: #52c285;
+    font-weight: 600;
+  }
+  
+  .step .single {
+    color: #f39c12;
+    font-weight: 600;
+  }
+  
+  .step .multiple {
+    color: #e74c3c;
+    font-weight: 600;
+  }
+  
+  .step .final {
+    color: #52c285;
+    font-weight: 600;
+  }
+  
+  .step strong {
+    color: #52c285;
+    font-size: 18px;
+  }
+  
+  .rules-info {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  
+  body.dark-theme .rules-info {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  
+  body.light-theme .rules-info {
+    background: rgba(0, 0, 0, 0.05);
+  }
+  
+  body.plain-theme .rules-info {
+    background: #f9f9f9;
+    border: 1px solid #000000;
+  }
+  
+  .rules-info h4 {
+    margin-top: 0;
+    margin-bottom: 15px;
+    font-size: 16px;
+  }
+  
+  .rules-info ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  
+  .rules-info li {
+    padding: 8px 0;
+    font-size: 14px;
   }
 `;
 document.head.appendChild(style);
+
+// Redraw lines on window resize
+window.addEventListener("resize", () => {
+  setTimeout(drawAllLines, 100);
+});
+
+// Initial line drawing
+window.addEventListener("load", () => {
+  setTimeout(drawAllLines, 100);
+});
+
+// Redraw lines on scroll
+document.querySelector(".canvas-container")?.addEventListener("scroll", () => {
+  requestAnimationFrame(drawAllLines);
+});

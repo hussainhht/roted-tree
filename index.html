@@ -3,27 +3,23 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Interactive Graph & Tree Builder</title>
+        <title>Interactive Tree Builder</title>
         <link rel="stylesheet" href="style.css">
     </head>
     <body>
 
         <div class="header">
-            <h1>� Interactive Graph & Multi-Root Forest Builder</h1>
-            <div class="gamma-display" id="gammaDisplay">γ(Forest) = ?</div>
+            <h1>🌳 Interactive Tree Builder</h1>
             <div class="controls">
-                <button class="control-btn" onclick="GraphApp.createNewRoot()">➕
-                    New Root</button>
-                <button class="control-btn" onclick="GraphApp.calculate()">🔢
+                <button class="control-btn" onclick="calculateTreeValue()">🔢
                     Calculate</button>
-                <button class="control-btn" onclick="GraphApp.reset()">🔄
+                <button class="control-btn" onclick="resetTree()">🔄
                     Reset</button>
-                <button class="control-btn" onclick="GraphApp.toggleTheme()">🌙
+                <button class="control-btn" onclick="toggleTheme()">🌙
                     Theme</button>
-                <button class="control-btn" onclick="GraphApp.flipTree()">🔃
+                <button class="control-btn" onclick="flipTree()">🔃
                     Flip</button>
-                <button class="control-btn"
-                    onclick="GraphApp.togglePointMode()">⚫
+                <button class="control-btn" onclick="togglePointMode()">⚫
                     Points</button>
             </div>
         </div>
@@ -31,21 +27,27 @@
         <div class="canvas-container">
             <svg id="linesCanvas" class="lines-canvas"></svg>
             <div class="tree-container" id="treeContainer">
-                <!-- Roots will be rendered dynamically -->
+                <div class="node root-node" id="root" data-node-id="0">
+                    <div class="node-content">
+                        <span class="node-label">Root</span>
+                        <button class="add-btn" onclick="addChild(this)"
+                            title="Add child node">+</button>
+                        <button class="remove-btn" onclick="removeNode(this)"
+                            title="Remove node"
+                            style="display: none;">×</button>
+                    </div>
+                    <div class="children"></div>
+                </div>
             </div>
         </div>
 
         <div class="instructions">
-            <p>🌲 Click <strong>➕ New Root</strong> to create multiple
-                independent trees</p>
-            <p>✨ Click the <strong>+</strong> button on any node to add child
-                nodes</p>
-            <p>🔗 Click the <strong>🔗</strong> button to link nodes across
-                trees (merge trees)</p>
-            <p>🗑️ Click the <strong>×</strong> button to remove any node
-                (including roots)</p>
-            <p>🔢 Click <strong>Calculate</strong> to evaluate the entire
-                forest!</p>
+            <p>✨ Click the <strong>+</strong> button to add child nodes and
+                build your tree!</p>
+            <p>🗑️ Click the <strong>×</strong> button to remove nodes (except
+                root)</p>
+            <p>🔢 Click <strong>Calculate</strong> to compute the tree
+                value!</p>
             <p class="credits">👨‍🎓 Done by students: <strong>Hussain
                     Ali</strong> and <strong>Nawraa Sayed</strong> - University
                 of Bahrain 🎓</p>
