@@ -49,6 +49,7 @@ function computeTreeValue(tree, root) {
   return evalNode(root);
 }
 
+
 // Simple example usage and tiny tests (run with `node algo.js`)
 if (require && require.main === module) {
   const trees = [

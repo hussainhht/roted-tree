@@ -340,6 +340,7 @@ body.dark-theme .remove-btn:hover {
   transform: scale(1.15) rotate(90deg);
 }
 
+
 /* Children Container */
 .children {
   display: flex;

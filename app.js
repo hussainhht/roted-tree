@@ -647,6 +647,7 @@ style.textContent = `
     font-family: 'Courier New', monospace;
   }
   
+  
   body.light-theme .steps-container {
     background: rgba(0, 0, 0, 0.05);
   }
