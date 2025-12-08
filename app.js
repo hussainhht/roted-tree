@@ -20,7 +20,6 @@ function addChild(button) {
   newNode.setAttribute("data-node-id", nodeCounter++);
 
   newNode.innerHTML = `
-    <div class="line"></div>
     <div class="node-content">
       <span class="node-label">Node ${newNode.getAttribute(
         "data-node-id"

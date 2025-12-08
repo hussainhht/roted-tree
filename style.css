@@ -361,6 +361,12 @@ body.dark-theme .remove-btn:hover {
   background: var(--line-color);
   transform: translateX(-50%);
   border-radius: 2px;
+  display: none; /* Hide by default - SVG lines handle connections */
+}
+
+/* Hide line on root node */
+.root-node > .line {
+  display: none !important;
 }
 
 /* Instructions */
