@@ -1,5 +1,5 @@
 let nodeCounter = 1;
-let currentTheme = 0; // 0: purple (default), 1: dark black, 2: plain (no CSS style)
+let currentTheme = 2; // 0: purple, 1: dark black, 2: plain (default - white mode)
 let isFlipped = false; // Track tree orientation
 let isPointMode = false; // Track point/minimalist mode
 
@@ -738,8 +738,15 @@ window.addEventListener("resize", () => {
   setTimeout(drawAllLines, 100);
 });
 
-// Initial line drawing
+// Initial line drawing and theme setup
 window.addEventListener("load", () => {
+  // Apply default plain (white) theme on load
+  document.body.classList.add("plain-theme");
+  const themeBtn = document.querySelector(
+    '.control-btn[onclick="toggleTheme()"]'
+  );
+  if (themeBtn) themeBtn.textContent = "⚪ Theme";
+
   setTimeout(drawAllLines, 100);
 });
 
