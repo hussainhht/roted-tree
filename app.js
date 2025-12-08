@@ -1,6 +1,6 @@
 let nodeCounter = 1;
 let currentTheme = 2; // 0: purple, 1: dark black, 2: plain (default - white mode)
-let isFlipped = false; // Track tree orientation
+let isFlipped = true; // Track tree orientation - starts flipped (root at bottom)
 let isPointMode = false; // Track point/minimalist mode
 
 // Add a child node to the tree
